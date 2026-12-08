@@ -1,0 +1,98 @@
+@{
+    ViewData["Title"] = "Monitoreo de parqueos";
+}
+
+<section class="page-heading">
+    <div>
+        <p class="eyebrow">Monitoreo en tiempo real</p>
+        <h1>Movimiento de vehículos</h1>
+        <p class="intro">Consulte ingresos y salidas por hora y compare el total con cada tipo de vehículo.</p>
+    </div>
+    <div id="connection-status" class="connection-status" role="status">
+        <span class="status-dot"></span>
+        <span>Conectando al monitoreo…</span>
+    </div>
+</section>
+
+<section class="filter-panel" aria-label="Filtros de consulta">
+    <div class="filter-field">
+        <label for="provincia">Provincia</label>
+        <select id="provincia">
+            <option value="">Cargando provincias…</option>
+        </select>
+    </div>
+    <div class="filter-field">
+        <label for="parqueo">Lista de parqueos</label>
+        <select id="parqueo" disabled>
+            <option value="">Seleccione una provincia</option>
+        </select>
+    </div>
+    <div class="filter-field">
+        <label for="fecha">Fecha</label>
+        <input id="fecha" type="date" value="@DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd")" />
+    </div>
+    <fieldset class="movement-field">
+        <legend>Movimiento</legend>
+        <label class="radio-option">
+            <input type="radio" name="movimiento" value="ingresos" checked />
+            <span>Entradas</span>
+        </label>
+        <label class="radio-option">
+            <input type="radio" name="movimiento" value="salidas" />
+            <span>Salidas</span>
+        </label>
+    </fieldset>
+    <button id="consultar" class="apply-button" type="button" disabled>Consultar</button>
+</section>
+
+<div id="feedback" class="feedback" role="status" hidden></div>
+
+<section id="charts" class="charts-grid" aria-live="polite">
+    <article class="chart-card chart-card-wide">
+        <div class="chart-heading">
+            <div>
+                <p class="chart-kicker">Vista general</p>
+                <h2>Total de vehículos por hora</h2>
+            </div>
+        </div>
+        <div class="chart-container"><canvas id="chart-total" aria-label="Total y desglose de vehículos por hora"></canvas></div>
+    </article>
+    <article class="chart-card">
+        <div class="chart-heading">
+            <div>
+                <p class="chart-kicker">Desglose de tipo</p>
+                <h2>Sedán por hora</h2>
+            </div>
+        </div>
+        <div class="chart-container"><canvas id="chart-sedan" aria-label="Vehículos sedán por hora"></canvas></div>
+    </article>
+    <article class="chart-card">
+        <div class="chart-heading">
+            <div>
+                <p class="chart-kicker">Desglose de tipo</p>
+                <h2>4x4 por hora</h2>
+            </div>
+        </div>
+        <div class="chart-container"><canvas id="chart-4x4" aria-label="Vehículos 4x4 por hora"></canvas></div>
+    </article>
+    <article class="chart-card chart-card-wide">
+        <div class="chart-heading">
+            <div>
+                <p class="chart-kicker">Desglose de tipo</p>
+                <h2>Otros tipos por hora</h2>
+            </div>
+        </div>
+        <div class="chart-container"><canvas id="chart-otros" aria-label="Otros tipos de vehículo por hora"></canvas></div>
+    </article>
+</section>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+    <script>
+        window.parqueoMonitoreo = {
+            hubUrl: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(ViewData["HubUrl"]))
+        };
+    </script>
+    <script src="~/js/monitoreo.js" asp-append-version="true"></script>
+}
