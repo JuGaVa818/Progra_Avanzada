@@ -18,7 +18,7 @@ public abstract class EfRepositoryBase<TEntity>(ParqueoDbContext context)
         CancellationToken cancellationToken = default) =>
         await Entities.FindAsync([id], cancellationToken);
 
-    public async Task CrearAsync(
+    public virtual async Task CrearAsync(
         TEntity entity,
         CancellationToken cancellationToken = default)
     {
@@ -26,7 +26,7 @@ public abstract class EfRepositoryBase<TEntity>(ParqueoDbContext context)
         await Context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<bool> ActualizarAsync(
+    public virtual async Task<bool> ActualizarAsync(
         TEntity entity,
         CancellationToken cancellationToken = default)
     {

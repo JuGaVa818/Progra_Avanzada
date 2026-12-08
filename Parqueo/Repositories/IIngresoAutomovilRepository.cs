@@ -2,6 +2,16 @@ namespace Parqueo.Repositories;
 
 public interface IIngresoAutomovilRepository : IRepository<IngresoAutomovil>
 {
+    Task<IReadOnlyList<EstadisticaPorHora>> ObtenerIngresosPorHoraAsync(
+        int idParqueo,
+        DateTime fecha,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<EstadisticaPorHora>> ObtenerSalidasPorHoraAsync(
+        int idParqueo,
+        DateTime fecha,
+        CancellationToken cancellationToken = default);
+
     Task<decimal?> ObtenerPrecioPorHoraPorParqueoAsync(
         int idParqueo,
         CancellationToken cancellationToken = default);

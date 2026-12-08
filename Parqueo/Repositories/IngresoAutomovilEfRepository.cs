@@ -6,6 +6,22 @@ namespace Parqueo.Repositories;
 public sealed class IngresoAutomovilEfRepository(ParqueoDbContext context)
     : EfRepositoryBase<IngresoAutomovil>(context), IIngresoAutomovilRepository
 {
+    public override async Task CrearAsync(
+        IngresoAutomovil entity,
+        CancellationToken cancellationToken = default)
+    {
+        await ValidarEntradaAsync(entity, cancellationToken);
+        await base.CrearAsync(entity, cancellationToken);
+    }
+
+    public override async Task<bool> ActualizarAsync(
+        IngresoAutomovil entity,
+        CancellationToken cancellationToken = default)
+    {
+        await ValidarEntradaAsync(entity, cancellationToken);
+        return await base.ActualizarAsync(entity, cancellationToken);
+    }
+
     public override async Task<IReadOnlyList<IngresoAutomovil>> ObtenerTodosAsync(
         CancellationToken cancellationToken = default) =>
         await Context.IngresosAutomoviles.AsNoTracking()
@@ -28,6 +44,42 @@ public sealed class IngresoAutomovilEfRepository(ParqueoDbContext context)
             .Where(item => item.Id == idParqueo)
             .Select(item => (decimal?)item.PrecioPorHora)
             .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<EstadisticaPorHora>> ObtenerIngresosPorHoraAsync(
+        int idParqueo,
+        DateTime fecha,
+        CancellationToken cancellationToken = default)
+    {
+        ValidarParqueoYFecha(idParqueo, fecha);
+        var inicio = fecha.Date;
+        var fin = inicio.AddDays(1);
+        var conteos = await Context.IngresosAutomoviles.AsNoTracking()
+            .Where(item => item.IdParqueo == idParqueo &&
+                           item.FechaHoraEntrada >= inicio &&
+                           item.FechaHoraEntrada < fin)
+            .GroupBy(item => item.FechaHoraEntrada.Hour)
+            .Select(grupo => new { Hora = grupo.Key, Cantidad = grupo.Count() })
+            .ToDictionaryAsync(item => item.Hora, item => item.Cantidad, cancellationToken);
+        return EstadisticaPorHora.CompletarHoras(conteos);
+    }
+
+    public async Task<IReadOnlyList<EstadisticaPorHora>> ObtenerSalidasPorHoraAsync(
+        int idParqueo,
+        DateTime fecha,
+        CancellationToken cancellationToken = default)
+    {
+        ValidarParqueoYFecha(idParqueo, fecha);
+        var inicio = fecha.Date;
+        var fin = inicio.AddDays(1);
+        var conteos = await Context.IngresosAutomoviles.AsNoTracking()
+            .Where(item => item.IdParqueo == idParqueo &&
+                           item.FechaHoraSalida >= inicio &&
+                           item.FechaHoraSalida < fin)
+            .GroupBy(item => item.FechaHoraSalida!.Value.Hour)
+            .Select(grupo => new { Hora = grupo.Key, Cantidad = grupo.Count() })
+            .ToDictionaryAsync(item => item.Hora, item => item.Cantidad, cancellationToken);
+        return EstadisticaPorHora.CompletarHoras(conteos);
+    }
 
     public async Task<IReadOnlyList<IngresoAutomovilConsulta>> ListarPorTipoYFechasAsync(
         string tipo,
@@ -90,6 +142,45 @@ public sealed class IngresoAutomovilEfRepository(ParqueoDbContext context)
         if (desde > hasta)
         {
             throw new ArgumentException("La fecha inicial no puede ser posterior a la final.");
+        }
+    }
+
+    private static void ValidarParqueoYFecha(int idParqueo, DateTime fecha)
+    {
+        if (idParqueo <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(idParqueo), "El parqueo debe ser un identificador positivo.");
+        }
+
+        if (fecha.Date == DateTime.MaxValue.Date)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(fecha), "La fecha indicada no tiene un día siguiente válido.");
+        }
+    }
+
+    private async Task ValidarEntradaAsync(
+        IngresoAutomovil entity,
+        CancellationToken cancellationToken)
+    {
+        if (entity.FechaHoraSalida is { } salida && salida < entity.FechaHoraEntrada)
+        {
+            throw new ArgumentException("La salida no puede ser anterior a la entrada.");
+        }
+
+        if (!await Context.Automoviles.AnyAsync(
+                item => item.Id == entity.IdAutomovil, cancellationToken))
+        {
+            throw new ArgumentException(
+                $"No existe el automóvil {entity.IdAutomovil}.");
+        }
+
+        if (!await Context.Parqueos.AnyAsync(
+                item => item.Id == entity.IdParqueo, cancellationToken))
+        {
+            throw new ArgumentException(
+                $"No existe el parqueo {entity.IdParqueo}.");
         }
     }
 }

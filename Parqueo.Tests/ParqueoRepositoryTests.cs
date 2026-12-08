@@ -38,6 +38,21 @@ public sealed class ParqueoRepositoryTests
         Assert.Equal(2, (await parks.ObtenerTodosAsync()).Count);
         Assert.Equal(15, (await entries.ObtenerTodosAsync()).Count);
 
+        var entriesByHour = await entries.ObtenerIngresosPorHoraAsync(
+            1, new DateTime(2026, 10, 1, 15, 30, 0));
+        Assert.Equal(24, entriesByHour.Count);
+        Assert.Equal(1, entriesByHour.Single(item => item.Hora == 7).Cantidad);
+        Assert.Equal(0, entriesByHour.Single(item => item.Hora == 8).Cantidad);
+
+        var exitsByHour = await entries.ObtenerSalidasPorHoraAsync(
+            1, new DateTime(2026, 10, 1));
+        Assert.Equal(24, exitsByHour.Count);
+        Assert.Equal(1, exitsByHour.Single(item => item.Hora == 10).Cantidad);
+
+        var exitsOnDifferentDate = await entries.ObtenerSalidasPorHoraAsync(
+            1, new DateTime(2026, 10, 23));
+        Assert.All(exitsOnDifferentDate, item => Assert.Equal(0, item.Cantidad));
+
         var filteredCars = await cars.BuscarAsync("lan", null, null, null, null);
         Assert.Single(filteredCars);
         Assert.Equal("Blanco", filteredCars[0].Color);

@@ -54,6 +54,40 @@ public sealed class IngresoAutomovilJsonRepository(
         CancellationToken cancellationToken = default) =>
         (await parqueos.ObtenerPorIdAsync(idParqueo, cancellationToken))?.PrecioPorHora;
 
+    public async Task<IReadOnlyList<EstadisticaPorHora>> ObtenerIngresosPorHoraAsync(
+        int idParqueo,
+        DateTime fecha,
+        CancellationToken cancellationToken = default)
+    {
+        ValidarParqueoYFecha(idParqueo, fecha);
+        var inicio = fecha.Date;
+        var fin = inicio.AddDays(1);
+        var conteos = (await base.ObtenerTodosAsync(cancellationToken))
+            .Where(item => item.IdParqueo == idParqueo &&
+                           item.FechaHoraEntrada >= inicio &&
+                           item.FechaHoraEntrada < fin)
+            .GroupBy(item => item.FechaHoraEntrada.Hour)
+            .ToDictionary(grupo => grupo.Key, grupo => grupo.Count());
+        return EstadisticaPorHora.CompletarHoras(conteos);
+    }
+
+    public async Task<IReadOnlyList<EstadisticaPorHora>> ObtenerSalidasPorHoraAsync(
+        int idParqueo,
+        DateTime fecha,
+        CancellationToken cancellationToken = default)
+    {
+        ValidarParqueoYFecha(idParqueo, fecha);
+        var inicio = fecha.Date;
+        var fin = inicio.AddDays(1);
+        var conteos = (await base.ObtenerTodosAsync(cancellationToken))
+            .Where(item => item.IdParqueo == idParqueo &&
+                           item.FechaHoraSalida >= inicio &&
+                           item.FechaHoraSalida < fin)
+            .GroupBy(item => item.FechaHoraSalida!.Value.Hour)
+            .ToDictionary(grupo => grupo.Key, grupo => grupo.Count());
+        return EstadisticaPorHora.CompletarHoras(conteos);
+    }
+
     public async Task<IReadOnlyList<IngresoAutomovilConsulta>> ListarPorTipoYFechasAsync(
         string tipo,
         DateTime desde,
@@ -129,6 +163,21 @@ public sealed class IngresoAutomovilJsonRepository(
         if (desde > hasta)
         {
             throw new ArgumentException("La fecha inicial no puede ser posterior a la final.");
+        }
+    }
+
+    private static void ValidarParqueoYFecha(int idParqueo, DateTime fecha)
+    {
+        if (idParqueo <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(idParqueo), "El parqueo debe ser un identificador positivo.");
+        }
+
+        if (fecha.Date == DateTime.MaxValue.Date)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(fecha), "La fecha indicada no tiene un día siguiente válido.");
         }
     }
 
