@@ -21,7 +21,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Parqueo\Parqueo.csproj" />
+    <ProjectReference Include="..\Parqueo.Api\Parqueo.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>
