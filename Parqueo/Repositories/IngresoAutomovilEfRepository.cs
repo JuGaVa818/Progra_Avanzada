@@ -11,7 +11,15 @@ public sealed class IngresoAutomovilEfRepository(ParqueoDbContext context)
         CancellationToken cancellationToken = default)
     {
         await ValidarEntradaAsync(entity, cancellationToken);
+        await using var transaction = await Context.Database.BeginTransactionAsync(cancellationToken);
+        await Context.Database.ExecuteSqlRawAsync(
+            "LOCK TABLE \"PRQ_Ingreso_Automoviles\" IN EXCLUSIVE MODE",
+            cancellationToken);
+
+        entity.Consecutivo = (await Context.IngresosAutomoviles
+            .MaxAsync(item => (int?)item.Consecutivo, cancellationToken) ?? 0) + 1;
         await base.CrearAsync(entity, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public override async Task<bool> ActualizarAsync(
@@ -79,6 +87,51 @@ public sealed class IngresoAutomovilEfRepository(ParqueoDbContext context)
             .Select(grupo => new { Hora = grupo.Key, Cantidad = grupo.Count() })
             .ToDictionaryAsync(item => item.Hora, item => item.Cantidad, cancellationToken);
         return EstadisticaPorHora.CompletarHoras(conteos);
+    }
+
+    public async Task<IReadOnlyList<EstadisticaVehiculosPorHora>> ObtenerDesglosePorHoraAsync(
+        int idParqueo,
+        DateTime fecha,
+        bool esIngreso,
+        CancellationToken cancellationToken = default)
+    {
+        ValidarParqueoYFecha(idParqueo, fecha);
+        var inicio = fecha.Date;
+        var fin = inicio.AddDays(1);
+
+        List<ConteoTipoPorHora> conteos;
+        if (esIngreso)
+        {
+            conteos = await Context.IngresosAutomoviles.AsNoTracking()
+                .Where(item => item.IdParqueo == idParqueo &&
+                               item.FechaHoraEntrada >= inicio &&
+                               item.FechaHoraEntrada < fin)
+                .GroupBy(item => new
+                {
+                    Hora = item.FechaHoraEntrada.Hour,
+                    Tipo = item.Automovil!.Tipo
+                })
+                .Select(grupo => new ConteoTipoPorHora(
+                    grupo.Key.Hora, grupo.Key.Tipo, grupo.Count()))
+                .ToListAsync(cancellationToken);
+        }
+        else
+        {
+            conteos = await Context.IngresosAutomoviles.AsNoTracking()
+                .Where(item => item.IdParqueo == idParqueo &&
+                               item.FechaHoraSalida >= inicio &&
+                               item.FechaHoraSalida < fin)
+                .GroupBy(item => new
+                {
+                    Hora = item.FechaHoraSalida!.Value.Hour,
+                    Tipo = item.Automovil!.Tipo
+                })
+                .Select(grupo => new ConteoTipoPorHora(
+                    grupo.Key.Hora, grupo.Key.Tipo, grupo.Count()))
+                .ToListAsync(cancellationToken);
+        }
+
+        return EstadisticaVehiculosPorHora.Completar(conteos);
     }
 
     public async Task<IReadOnlyList<IngresoAutomovilConsulta>> ListarPorTipoYFechasAsync(

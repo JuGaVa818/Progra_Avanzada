@@ -71,6 +71,42 @@ public sealed class IngresoAutomovilJsonRepository(
         return EstadisticaPorHora.CompletarHoras(conteos);
     }
 
+    public async Task<IReadOnlyList<EstadisticaVehiculosPorHora>> ObtenerDesglosePorHoraAsync(
+        int idParqueo,
+        DateTime fecha,
+        bool esIngreso,
+        CancellationToken cancellationToken = default)
+    {
+        ValidarParqueoYFecha(idParqueo, fecha);
+        var inicio = fecha.Date;
+        var fin = inicio.AddDays(1);
+        var vehiculos = (await automoviles.ObtenerTodosAsync(cancellationToken))
+            .ToDictionary(item => item.Id);
+        var conteos = new List<ConteoTipoPorHora>();
+        var registros = await base.ObtenerTodosAsync(cancellationToken);
+        foreach (var registro in registros.Where(item => item.IdParqueo == idParqueo))
+        {
+            var momento = esIngreso ? registro.FechaHoraEntrada : registro.FechaHoraSalida;
+            if (momento is null || momento < inicio || momento >= fin)
+            {
+                continue;
+            }
+
+            if (!vehiculos.TryGetValue(registro.IdAutomovil, out var vehiculo))
+            {
+                throw new InvalidDataException(
+                    $"El ingreso {registro.Consecutivo} referencia un automóvil inexistente.");
+            }
+
+            conteos.Add(new ConteoTipoPorHora(momento.Value.Hour, vehiculo.Tipo, 1));
+        }
+
+        return EstadisticaVehiculosPorHora.Completar(
+            conteos.GroupBy(item => new { item.Hora, item.Tipo })
+                .Select(grupo => new ConteoTipoPorHora(
+                    grupo.Key.Hora, grupo.Key.Tipo, grupo.Count())));
+    }
+
     public async Task<IReadOnlyList<EstadisticaPorHora>> ObtenerSalidasPorHoraAsync(
         int idParqueo,
         DateTime fecha,

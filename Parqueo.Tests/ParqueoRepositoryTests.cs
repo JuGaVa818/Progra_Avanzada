@@ -44,6 +44,28 @@ public sealed class ParqueoRepositoryTests
         Assert.Equal(1, entriesByHour.Single(item => item.Hora == 7).Cantidad);
         Assert.Equal(0, entriesByHour.Single(item => item.Hora == 8).Cantidad);
 
+        var breakdown = await entries.ObtenerDesglosePorHoraAsync(
+            1, new DateTime(2026, 10, 1), esIngreso: true);
+        Assert.Equal(24, breakdown.Count);
+        var sevenAm = breakdown.Single(item => item.Hora == 7);
+        Assert.Equal(1, sevenAm.Total);
+        Assert.Equal(1, sevenAm.Sedan);
+        Assert.Equal(sevenAm.Total,
+            sevenAm.Sedan + sevenAm.CuatroPorCuatro + sevenAm.Otros);
+
+        var classified = EstadisticaVehiculosPorHora.Completar(
+        [
+            new ConteoTipoPorHora(15, "sedán", 2),
+            new ConteoTipoPorHora(15, "4x4", 1),
+            new ConteoTipoPorHora(15, "moto", 3)
+        ]).Single(item => item.Hora == 15);
+        Assert.Equal(6, classified.Total);
+        Assert.Equal(2, classified.Sedan);
+        Assert.Equal(1, classified.CuatroPorCuatro);
+        Assert.Equal(3, classified.Otros);
+        Assert.Equal(classified.Total,
+            classified.Sedan + classified.CuatroPorCuatro + classified.Otros);
+
         var exitsByHour = await entries.ObtenerSalidasPorHoraAsync(
             1, new DateTime(2026, 10, 1));
         Assert.Equal(24, exitsByHour.Count);
